@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../services/error_messages.dart';
 
+import '../services/error_messages.dart';
+import 'admin_dashboard_screen.dart';
 import '../models/app_settings.dart';
 import '../models/borrower_app_state.dart';
 import 'borrower_dashboard_screen.dart';
@@ -49,7 +50,8 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final response = await Supabase.instance.client.auth.signInWithPassword(
+      final response =
+          await Supabase.instance.client.auth.signInWithPassword(
         email: email,
         password: password,
       );
@@ -58,6 +60,36 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (user == null) {
         throw Exception('Unable to sign in.');
+      }
+
+      // Check whether the user is a Rushd administrator.
+      final isAdmin = await Supabase.instance.client
+          .rpc('is_rushd_admin');
+
+      if (isAdmin == true) {
+        // Get the administrator's name from the profile.
+        final adminProfile = await Supabase.instance.client
+            .from('profiles')
+            .select('full_name')
+            .eq('id', user.id)
+            .maybeSingle();
+
+        final adminName =
+            adminProfile?['full_name']?.toString() ?? '';
+
+        if (!mounted) return;
+
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AdminDashboardScreen(
+              adminName: adminName,
+            ),
+          ),
+          (route) => false,
+        );
+
+        return;
       }
 
       final profile = await Supabase.instance.client
@@ -77,13 +109,14 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       if (role == 'borrower') {
-        final financialProfile = await Supabase.instance.client
-            .from('borrower_profiles')
-            .select(
-              'preferred_loan_type, monthly_income, existing_debts, monthly_expenses, desired_amount',
-            )
-            .eq('user_id', user.id)
-            .maybeSingle();
+        final financialProfile =
+            await Supabase.instance.client
+                .from('borrower_profiles')
+                .select(
+                  'preferred_loan_type, monthly_income, existing_debts, monthly_expenses, desired_amount',
+                )
+                .eq('user_id', user.id)
+                .maybeSingle();
 
         final state = BorrowerAppState.instance;
 
@@ -100,10 +133,14 @@ class _LoginScreenState extends State<LoginScreen> {
           );
 
           state.saveAssessment(
-            monthlyIncome: _toDouble(financialProfile['monthly_income']),
-            existingDebts: _toDouble(financialProfile['existing_debts']),
-            monthlyExpenses: _toDouble(financialProfile['monthly_expenses']),
-            desiredAmount: _toDouble(financialProfile['desired_amount']),
+            monthlyIncome:
+                _toDouble(financialProfile['monthly_income']),
+            existingDebts:
+                _toDouble(financialProfile['existing_debts']),
+            monthlyExpenses:
+                _toDouble(financialProfile['monthly_expenses']),
+            desiredAmount:
+                _toDouble(financialProfile['desired_amount']),
           );
         }
 
@@ -111,17 +148,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
         Navigator.pushAndRemoveUntil(
           context,
-          MaterialPageRoute(builder: (_) => const BorrowerDashboardScreen()),
+          MaterialPageRoute(
+            builder: (_) => const BorrowerDashboardScreen(),
+          ),
           (route) => false,
         );
       } else if (role == 'lender') {
-        final bankName = profile['bank_name']?.toString() ?? '';
+        final bankName =
+            profile['bank_name']?.toString() ?? '';
 
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                LenderDashboardScreen(lenderName: fullName, bankName: bankName),
+            builder: (_) => LenderDashboardScreen(
+              lenderName: fullName,
+              bankName: bankName,
+            ),
           ),
           (route) => false,
         );
@@ -208,20 +250,30 @@ class _LoginScreenState extends State<LoginScreen> {
         height: double.infinity,
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [AppPalette.bg1, AppPalette.bg2, AppPalette.bg3],
+            colors: [
+              AppPalette.bg1,
+              AppPalette.bg2,
+              AppPalette.bg3,
+            ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
         ),
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 20,
+            ),
             child: Center(
               child: Column(
                 children: [
                   const SizedBox(height: 30),
 
-                  Image.asset('assets/images/rushd_log.png', width: 180),
+                  Image.asset(
+                    'assets/images/rushd_log.png',
+                    width: 180,
+                  ),
 
                   const SizedBox(height: 20),
 
@@ -238,13 +290,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   AppText(
                     "Sign in to continue to your account",
-                    style: const TextStyle(color: Colors.white70, fontSize: 15),
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 15,
+                    ),
                   ),
 
                   const SizedBox(height: 35),
 
                   Container(
-                    constraints: const BoxConstraints(maxWidth: 480),
+                    constraints: const BoxConstraints(
+                      maxWidth: 480,
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 28,
                       vertical: 36,
@@ -261,22 +318,30 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextField(
                           controller: emailController,
                           keyboardType: TextInputType.emailAddress,
-                          style: const TextStyle(color: Colors.white),
+                          style: const TextStyle(
+                            color: Colors.white,
+                          ),
                           decoration: InputDecoration(
-                            hintText: AppSettings.instance.tr("Email"),
-                            hintStyle: const TextStyle(color: Colors.white60),
+                            hintText:
+                                AppSettings.instance.tr("Email"),
+                            hintStyle: const TextStyle(
+                              color: Colors.white60,
+                            ),
                             prefixIcon: const Icon(
                               Icons.email_outlined,
                               color: Colors.lightBlue,
                             ),
                             filled: true,
-                            fillColor: Colors.white.withValues(alpha: 0.08),
-                            contentPadding: const EdgeInsets.symmetric(
+                            fillColor:
+                                Colors.white.withValues(alpha: 0.08),
+                            contentPadding:
+                                const EdgeInsets.symmetric(
                               horizontal: 18,
                               vertical: 15,
                             ),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius:
+                                  BorderRadius.circular(14),
                               borderSide: BorderSide.none,
                             ),
                           ),
@@ -287,10 +352,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextField(
                           controller: passwordController,
                           obscureText: hidePassword,
-                          style: const TextStyle(color: Colors.white),
+                          style: const TextStyle(
+                            color: Colors.white,
+                          ),
                           decoration: InputDecoration(
-                            hintText: AppSettings.instance.tr("Password"),
-                            hintStyle: const TextStyle(color: Colors.white60),
+                            hintText:
+                                AppSettings.instance.tr("Password"),
+                            hintStyle: const TextStyle(
+                              color: Colors.white60,
+                            ),
                             prefixIcon: const Icon(
                               Icons.lock_outline,
                               color: Colors.lightBlue,
@@ -309,13 +379,16 @@ class _LoginScreenState extends State<LoginScreen> {
                               },
                             ),
                             filled: true,
-                            fillColor: Colors.white.withValues(alpha: 0.08),
-                            contentPadding: const EdgeInsets.symmetric(
+                            fillColor:
+                                Colors.white.withValues(alpha: 0.08),
+                            contentPadding:
+                                const EdgeInsets.symmetric(
                               horizontal: 18,
                               vertical: 15,
                             ),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius:
+                                  BorderRadius.circular(14),
                               borderSide: BorderSide.none,
                             ),
                           ),
@@ -328,9 +401,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           height: 52,
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xff00A8E8),
+                              backgroundColor:
+                                  const Color(0xff00A8E8),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius:
+                                    BorderRadius.circular(14),
                               ),
                             ),
                             onPressed: isLoading ? null : _signIn,
@@ -361,7 +436,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   AppText(
                     "Don't have an account?",
-                    style: const TextStyle(color: Colors.white70),
+                    style: const TextStyle(
+                      color: Colors.white70,
+                    ),
                   ),
 
                   const SizedBox(height: 10),
@@ -371,7 +448,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const RegisterRoleScreen(),
+                          builder: (_) =>
+                              const RegisterRoleScreen(),
                         ),
                       );
                     },

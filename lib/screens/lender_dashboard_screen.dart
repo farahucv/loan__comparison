@@ -88,17 +88,16 @@ class _LenderDashboardScreenState extends State<LenderDashboardScreen> {
         isVerified = verified;
         isCheckingVerification = false;
       });
-    } catch (_) {
-      if (!mounted) return;
+  } catch (error) {
+  if (!mounted) return;
 
-      // The database rules still block unverified lenders,
-      // so keep the dashboard working if this check fails.
-      setState(() {
-        isVerified = true;
-        isCheckingVerification = false;
-      });
-    }
-  }
+  setState(() {
+    isVerified = false;
+    isCheckingVerification = false;
+  });
+
+  debugPrint('Lender verification error: $error');
+}}
 
   Future<void> _checkAgain() async {
     setState(() {
