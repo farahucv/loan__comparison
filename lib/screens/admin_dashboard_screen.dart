@@ -26,6 +26,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String? errorMessage;
   String selectedStatus = 'pending';
   String? processingUserId;
+  bool isReviewDialogOpen = false;
 
   List<Map<String, dynamic>> pendingLenders = [];
   List<Map<String, dynamic>> approvedLenders = [];
@@ -131,6 +132,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     required String action,
     String? rejectionReason,
   }) async {
+    // Prevent duplicate or concurrent review requests.
+    if (!mounted || processingUserId != null) return;
+
     final userId = lender['id']?.toString();
     if (userId == null || userId.isEmpty) return;
 
@@ -164,6 +168,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       await loadLenders();
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString()),
@@ -180,132 +185,160 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<void> _confirmApprove(
     Map<String, dynamic> lender,
   ) async {
-    final name = lender['full_name']?.toString() ?? '-';
+    if (!mounted || processingUserId != null || isReviewDialogOpen) {
+      return;
+    }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Approve Lender')),
-        content: Text(
-          '${tr('Are you sure you want to approve')} $name?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, false),
-            child: Text(tr('Cancel')),
+    setState(() => isReviewDialogOpen = true);
+
+    try {
+      final name = lender['full_name']?.toString() ?? '-';
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Approve Lender')),
+          content: Text(
+            '${tr('Are you sure you want to approve')} $name?',
           ),
-          ElevatedButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xff00A8E8),
-              foregroundColor: Colors.white,
+          actions: [
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, false),
+              child: Text(tr('Cancel')),
             ),
-            child: Text(tr('Approve')),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      await updateLender(
-        lender: lender,
-        action: 'approve',
+            ElevatedButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xff00A8E8),
+                foregroundColor: Colors.white,
+              ),
+              child: Text(tr('Approve')),
+            ),
+          ],
+        ),
       );
+
+      if (!mounted) return;
+
+      if (confirmed == true) {
+        await updateLender(
+          lender: lender,
+          action: 'approve',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isReviewDialogOpen = false);
+      }
     }
   }
 
   Future<void> _showRejectDialog(
     Map<String, dynamic> lender,
   ) async {
+    if (!mounted || processingUserId != null || isReviewDialogOpen) {
+      return;
+    }
+
+    setState(() => isReviewDialogOpen = true);
+
     final controller = TextEditingController();
     final formKey = GlobalKey<FormState>();
-    final name = lender['full_name']?.toString() ?? '-';
 
-    final reason = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Reject Lender')),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${tr('You are rejecting')} $name.'),
-              const SizedBox(height: 16),
-              Text(
-                tr('Rejection Reason'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: controller,
-                autofocus: true,
-                minLines: 3,
-                maxLines: 5,
-                decoration: InputDecoration(
-                  hintText: tr(
-                    'Write the reason for rejection...',
+    try {
+      final name = lender['full_name']?.toString() ?? '-';
+
+      final reason = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Reject Lender')),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${tr('You are rejecting')} $name.'),
+                const SizedBox(height: 16),
+                Text(
+                  tr('Rejection Reason'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
                   ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  alignLabelWithHint: true,
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return tr(
-                      'Please enter a rejection reason.',
-                    );
-                  }
-                  if (value.trim().length < 5) {
-                    return tr(
-                      'Please enter at least 5 characters.',
-                    );
-                  }
-                  return null;
-                },
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(tr('Cancel')),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: controller,
+                  autofocus: true,
+                  minLines: 3,
+                  maxLines: 5,
+                  decoration: InputDecoration(
+                    hintText: tr(
+                      'Write the reason for rejection...',
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignLabelWithHint: true,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return tr(
+                        'Please enter a rejection reason.',
+                      );
+                    }
+                    if (value.trim().length < 5) {
+                      return tr(
+                        'Please enter at least 5 characters.',
+                      );
+                    }
+                    return null;
+                  },
+                ),
+              ],
             ),
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(
-                  dialogContext,
-                  controller.text.trim(),
-                );
-              }
-            },
-            child: Text(tr('Confirm Reject')),
           ),
-        ],
-      ),
-    );
-
-    controller.dispose();
-
-    if (reason != null && reason.trim().isNotEmpty) {
-      await updateLender(
-        lender: lender,
-        action: 'reject',
-        rejectionReason: reason.trim(),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(tr('Cancel')),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(
+                    dialogContext,
+                    controller.text.trim(),
+                  );
+                }
+              },
+              child: Text(tr('Confirm Reject')),
+            ),
+          ],
+        ),
       );
+
+      if (!mounted) return;
+
+      if (reason != null && reason.trim().isNotEmpty) {
+        await updateLender(
+          lender: lender,
+          action: 'reject',
+          rejectionReason: reason.trim(),
+        );
+      }
+    } finally {
+      controller.dispose();
+      if (mounted) {
+        setState(() => isReviewDialogOpen = false);
+      }
     }
   }
 
@@ -389,29 +422,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 return ListView(
                   padding: EdgeInsets.symmetric(
                     horizontal: isMobile ? 16 : 40,
-                    vertical: 24,
+                    vertical: 20,
                   ),
                   children: [
-                    if (isMobile) ...[
-                      _welcomePanel(),
-                      const SizedBox(height: 20),
-                      _quickStats(),
-                    ] else
-                      Row(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            flex: 5,
-                            child: _welcomePanel(),
-                          ),
-                          const SizedBox(width: 24),
-                          Expanded(
-                            flex: 6,
-                            child: _quickStats(),
-                          ),
-                        ],
-                      ),
+                    _welcomePanel(),
                     const SizedBox(height: 28),
                     _sectionHeader(),
                     const SizedBox(height: 16),
@@ -465,7 +479,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               ),
               const Spacer(),
-              
               TextButton.icon(
                 onPressed: signOut,
                 icon: const Icon(
@@ -588,6 +601,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 24),
+          _quickStats(),
         ],
       ),
     );
@@ -648,30 +663,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 18,
+          horizontal: 13,
+          vertical: 14,
         ),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.08),
-          ),
+          color: Colors.white.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(15),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: accent, size: 23),
-            const SizedBox(height: 14),
-            Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 5),
             Text(
               label,
               maxLines: 2,
@@ -681,63 +682,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 fontSize: 11,
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _actionCard({
-    required String title,
-    required String description,
-    required IconData icon,
-    required VoidCallback onTap,
-    bool isFullWidth = false,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        width: isFullWidth ? double.infinity : null,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.08),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: Colors.lightBlue, size: 27),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    style: const TextStyle(
-                      color: Colors.white60,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 7),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
               ),
-            ),
-            const Icon(
-              Icons.arrow_forward_ios,
-              color: Colors.white54,
-              size: 14,
             ),
           ],
         ),
@@ -783,17 +735,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _statusTab(
             'pending',
             tr('Pending'),
-            pendingLenders.length,
           ),
           _statusTab(
             'approved',
             tr('Verified'),
-            approvedLenders.length,
           ),
           _statusTab(
             'rejected',
             tr('Rejected'),
-            rejectedLenders.length,
           ),
         ],
       ),
@@ -803,7 +752,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _statusTab(
     String status,
     String label,
-    int count,
   ) {
     final selected = selectedStatus == status;
 
@@ -836,6 +784,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           child: Column(
             children: [
+              Icon(
+                status == 'pending'
+                    ? Icons.pending_actions_rounded
+                    : status == 'approved'
+                        ? Icons.verified_outlined
+                        : Icons.cancel_outlined,
+                color: Colors.lightBlue,
+                size: 21,
+              ),
+              const SizedBox(height: 6),
               Text(
                 label,
                 maxLines: 1,
@@ -850,31 +808,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       : FontWeight.normal,
                 ),
               ),
-              const SizedBox(height: 5),
-              Text(
-                count.toString(),
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 17,
-                ),
-              ),
             ],
           ),
         ),
       ),
     );
   }
-
-  Widget _lenderCard(Map<String, dynamic> lender) {
+    Widget _lenderCard(Map<String, dynamic> lender) {
     final name = lender['full_name']?.toString() ?? '-';
     final bank = lender['bank_name']?.toString() ?? '-';
+    final email = lender['email']?.toString() ?? '-';
     final phone = lender['phone']?.toString() ?? '-';
+
     final createdAt = _formatDate(lender['created_at']);
     final reason =
         lender['lender_rejection_reason']?.toString();
     final userId = lender['id']?.toString();
-    final busy =
+    final busy = processingUserId != null || isReviewDialogOpen;
+    final isThisLenderProcessing =
         userId != null && processingUserId == userId;
 
     final status =
@@ -892,7 +843,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(25),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.10),
         ),
@@ -958,15 +909,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 10),
           _detail(
-            Icons.phone_outlined,
-            tr('Phone'),
-            phone,
+            Icons.email_outlined,
+            tr('Email'),
+            email,
           ),
           const SizedBox(height: 10),
           _detail(
-            Icons.calendar_today_outlined,
-            tr('Registration Date'),
-            createdAt,
+            Icons.phone_outlined,
+            tr('Phone'),
+            phone,
           ),
           if (status == 'rejected' &&
               reason != null &&
@@ -1044,7 +995,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               ],
             ),
-            if (busy) ...[
+            if (isThisLenderProcessing) ...[
               const SizedBox(height: 12),
               const LinearProgressIndicator(),
             ],
