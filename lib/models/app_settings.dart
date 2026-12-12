@@ -1117,6 +1117,47 @@ class AppSettings extends ChangeNotifier {
       'Only an acceptance that is not signed yet can be cancelled.':
           'يمكن إلغاء القبول غير الموقّع فقط.',
 
+
+      // ===== Administrator dashboard =====
+      'Administrator': 'المسؤول',
+      'Welcome': 'مرحبًا',
+      'Rushd Administration': 'إدارة رشد',
+      'Manage lender registrations and verification requests.': 'إدارة تسجيلات جهات التمويل وطلبات التحقق.',
+      'Verification Center': 'مركز التحقق',
+      'Review and manage lender account status.': 'راجع حالة حسابات جهات التمويل وأدرها.',
+      'Pending Verification': 'بانتظار التحقق',
+      'Verified Lenders': 'جهات التمويل التي تم التحقق منها',
+      'Rejected Accounts': 'الحسابات المرفوضة',
+      'Total Lenders': 'إجمالي جهات التمويل',
+      'Lender Account Management': 'إدارة حسابات جهات التمويل',
+      'Verified': 'تم التحقق',
+      'Rejected': 'مرفوض',
+      'Phone': 'الهاتف',
+      'No lender accounts found.': 'لم يتم العثور على حسابات جهات تمويل.',
+      'No pending lender accounts.': 'لا توجد حسابات جهات تمويل بانتظار التحقق.',
+      'No verified lender accounts.': 'لا توجد حسابات جهات تمويل تم التحقق منها.',
+      'No rejected lender accounts.': 'لا توجد حسابات جهات تمويل مرفوضة.',
+      'Unable to load lender accounts.': 'تعذر تحميل حسابات جهات التمويل.',
+      'Administrator access denied': 'تم رفض الوصول: صلاحيات المسؤول مطلوبة',
+      'Administrator access denied.': 'تم رفض الوصول: صلاحيات المسؤول مطلوبة.',
+      'Approve Lender': 'الموافقة على جهة التمويل',
+      'Are you sure you want to approve': 'هل أنت متأكد من الموافقة على',
+      'Reject Lender': 'رفض جهة التمويل',
+      'You are rejecting': 'أنت على وشك رفض',
+      'Write the reason for rejection...': 'اكتب سبب الرفض...',
+     
+      'Please enter at least 5 characters.': 'يرجى إدخال 5 أحرف على الأقل.',
+      'Confirm Reject': 'تأكيد الرفض',
+      'Lender approved successfully': 'تمت الموافقة على جهة التمويل بنجاح',
+      'Lender rejected successfully': 'تم رفض جهة التمويل بنجاح',
+'No pending lender accounts':
+    'لا توجد حسابات جهات تمويل بانتظار التحقق.',
+
+'No verified lender accounts':
+    'لا توجد حسابات جهات تمويل تم التحقق منها.',
+
+'No rejected lender accounts':
+    'لا توجد حسابات جهات تمويل مرفوضة.',
       // ===== Email verification =====
       'Verify your email': 'تأكيد البريد الإلكتروني',
       'We sent a 6-digit code to': 'أرسلنا رمزًا من 6 أرقام إلى',
@@ -1168,40 +1209,39 @@ class AppSettings extends ChangeNotifier {
   static final RegExp _singleWord = RegExp(r'^[A-Za-z]+$');
 }
 
-class AppText extends Text {
-  AppText(
-    String data, {
-    Key? key,
-    TextStyle? style,
-    StrutStyle? strutStyle,
-    TextAlign? textAlign,
-    TextDirection? textDirection,
-    Locale? locale,
-    bool? softWrap,
-    TextOverflow? overflow,
-    TextScaler? textScaler,
-    int? maxLines,
-    String? semanticsLabel,
-    TextWidthBasis? textWidthBasis,
-    TextHeightBehavior? textHeightBehavior,
-    Color? selectionColor,
-  }) : super(
-         AppSettings.instance.tr(data),
-         key: key,
-         style: _style(style),
-         strutStyle: strutStyle,
-         textAlign: textAlign,
-         textDirection: textDirection,
-         locale: locale,
-         softWrap: softWrap,
-         overflow: overflow,
-         textScaler: textScaler,
-         maxLines: maxLines,
-         semanticsLabel: semanticsLabel,
-         textWidthBasis: textWidthBasis,
-         textHeightBehavior: textHeightBehavior,
-         selectionColor: selectionColor,
-       );
+class AppText extends StatelessWidget {
+  final String data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final TextScaler? textScaler;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
+
+  const AppText(
+    this.data, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.textScaler,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+    this.selectionColor,
+  });
 
   static TextStyle? _style(TextStyle? s) {
     if (s == null || AppSettings.instance.isDark) return s;
@@ -1217,6 +1257,26 @@ class AppText extends Text {
     }
 
     return s;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      AppSettings.instance.tr(data),
+      style: _style(style),
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap,
+      overflow: overflow,
+      textScaler: textScaler,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+      textWidthBasis: textWidthBasis,
+      textHeightBehavior: textHeightBehavior,
+      selectionColor: selectionColor,
+    );
   }
 }
 

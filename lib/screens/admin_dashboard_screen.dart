@@ -34,6 +34,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   String tr(String value) => AppSettings.instance.tr(value);
 
+  String _translatedError(Object error) {
+    final message = error.toString().replaceFirst(
+      RegExp(r'^(Exception|PostgrestException):\s*'),
+      '',
+    );
+    return tr(message);
+  }
+
   List<Map<String, dynamic>> get visibleLenders {
     switch (selectedStatus) {
       case 'approved':
@@ -70,7 +78,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (!mounted) return;
       setState(() {
         isAdmin = false;
-        errorMessage = e.toString();
+        errorMessage = _translatedError(e);
         isLoading = false;
       });
     }
@@ -120,7 +128,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        errorMessage = e.toString();
+        errorMessage = _translatedError(e);
         isLoading = false;
         isRefreshing = false;
       });
@@ -132,7 +140,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     required String action,
     String? rejectionReason,
   }) async {
-    // Prevent duplicate or concurrent review requests.
     if (!mounted || processingUserId != null) return;
 
     final userId = lender['id']?.toString();
@@ -171,7 +178,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString()),
+          content: Text(_translatedError(e)),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -379,36 +386,40 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return AnimatedBuilder(
       animation: settings,
-      builder: (context, _) => Scaffold(
-        body: Container(
-          width: double.infinity,
-          height: double.infinity,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                AppPalette.bg1,
-                AppPalette.bg2,
-                AppPalette.bg3,
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+      builder: (context, _) => Directionality(
+        textDirection: settings.isArabic
+            ? TextDirection.rtl
+            : TextDirection.ltr,
+        child: Scaffold(
+          body: Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppPalette.bg1,
+                  AppPalette.bg2,
+                  AppPalette.bg3,
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
             ),
-          ),
-          child: SafeArea(
-            child: isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(),
-                  )
-                : !isAdmin
-                    ? _errorView()
-                    : _dashboard(),
+            child: SafeArea(
+              child: isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(),
+                    )
+                  : !isAdmin
+                      ? _errorView()
+                      : _dashboard(),
+            ),
           ),
         ),
       ),
     );
   }
-
-  Widget _dashboard() {
+    Widget _dashboard() {
     return Column(
       children: [
         _topBar(),
@@ -539,7 +550,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 25),
           Text(
-            '${AppSettings.instance.isArabic ? 'أهلًا' : 'Welcome'}, ${widget.adminName.isNotEmpty ? widget.adminName : 'Administrator'}',
+            '${tr('Welcome')}, ${widget.adminName.isNotEmpty ? widget.adminName : tr('Administrator')}',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 32,
